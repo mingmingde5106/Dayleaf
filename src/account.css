@@ -1,0 +1,192 @@
+.access {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 18px;
+  background: #edf6f0 url('/lake.svg') center center/cover no-repeat;
+  color: #20352f;
+}
+.login-sheet {
+  width: 416px;
+  max-width: 100%;
+  background: rgba(255, 255, 255, 0.965);
+  backdrop-filter: blur(14px);
+  border: 1px solid #fff;
+  padding: 34px 42px 26px;
+  border-radius: 23px;
+  box-shadow:
+    0 26px 80px #103d3320,
+    0 4px 18px #103d3309;
+}
+.login-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 23px;
+  letter-spacing: 1px;
+  font-weight: 650;
+  margin-bottom: 26px;
+}
+.login-brand img {
+  width: 36px;
+  height: 36px;
+}
+.login-sheet h1 {
+  font-size: 22px;
+  text-align: center;
+  letter-spacing: 0.5px;
+  font-weight: 600;
+}
+.login-sheet > p {
+  font-size: 13px;
+  text-align: center;
+  color: #778582;
+  margin: 8px 0 23px;
+  line-height: 1.65;
+}
+.login-wait {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  color: var(--green);
+}
+.credential {
+  margin-bottom: 16px;
+}
+.credential > label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  margin: 0 0 6px 1px;
+  color: #394b46;
+}
+.credential > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  background: #fff;
+  border: 1px solid #dbe4e1;
+  border-radius: 10px;
+  padding: 0 8px 0 13px;
+  color: #85938f;
+  transition: box-shadow 0.15s;
+}
+.credential > div:focus-within {
+  border-color: #62ba9d;
+  box-shadow: 0 0 0 3px #21aa7910;
+  color: var(--green);
+}
+.credential input {
+  font-size: 14px;
+  color: #21332e;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  height: 100%;
+}
+.credential .icon:hover {
+  background: var(--faint);
+}
+.credential svg {
+  width: 17px;
+  height: 17px;
+}
+.login-sheet .enter {
+  margin-top: 8px;
+  width: 100%;
+  height: 44px;
+  font-size: 15px;
+  border-radius: 10px;
+  gap: 9px;
+  font-weight: 500;
+  background: #0b9f74;
+  box-shadow: 0 3px 8px #0f8f6421;
+}
+.login-sheet .error {
+  margin-bottom: 10px;
+}
+.local-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #7b8985;
+  font-size: 12px;
+  margin-top: 19px;
+}
+.local-caption svg {
+  width: 15px;
+  height: 15px;
+}
+.account-name {
+  overflow-wrap: anywhere;
+  margin-bottom: 6px;
+}
+.bottom-nav .account-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.bottom-nav .account-row button:first-child {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: flex-start;
+  height: 37px;
+  gap: 12px;
+  padding: 0 0 0 14px;
+  border-radius: 8px;
+  color: #444f54;
+}
+.bottom-nav .account-row button:hover {
+  background: #edf1ef;
+}
+.bottom-nav .account-row .icon {
+  margin-right: 6px;
+  color: #657670;
+}
+.bottom-nav .account-row svg {
+  width: 18px;
+  height: 18px;
+  color: #67737a;
+}
+.bottom-nav .account-row small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 44%;
+  font-size: 12px;
+}
+@media (max-height: 660px) {
+  .access {
+    padding: 14px;
+  }
+  .login-sheet {
+    padding: 21px 34px 18px;
+  }
+  .login-brand {
+    margin-bottom: 13px;
+  }
+  .login-sheet > p {
+    margin: 3px 0 14px;
+  }
+  .credential {
+    margin-bottom: 11px;
+  }
+  .credential > div {
+    height: 40px;
+  }
+  .local-caption {
+    margin-top: 13px;
+  }
+}
+@media (max-width: 470px) {
+  .login-sheet {
+    padding: 25px 23px;
+  }
+}

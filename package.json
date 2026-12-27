@@ -1,0 +1,30 @@
+{
+  "name": "dayleaf",
+  "description": "A local-first Windows notebook with project memory and optional AI organization.",
+  "license": "MIT",
+  "homepage": "https://github.com/mingmingde5106/Dayleaf",
+  "repository": "github:mingmingde5106/Dayleaf",
+  "bugs": "https://github.com/mingmingde5106/Dayleaf/issues",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "check": "tsc --noEmit",
+    "test": "python3 -B -m unittest discover -s tests",
+    "test:ui": "node tests/ui.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^0.577.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "playwright-core": "^1.58.0",
+    "prettier": "^3.10.3",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0"
+  }
+}
