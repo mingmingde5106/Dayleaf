@@ -98,9 +98,9 @@ def main():
             "--workpath", tmp / "work", "--specpath", tmp, "--distpath", tmp / "frozen",
             "--paths", ROOT, "--add-data", f"{ROOT / 'dist'}:dist", MAC / "backend.py")
         (tmp / "frozen/dayleaf-server").rename(resources / "backend")
-        run("lipo", "-verify_arch", arch, resources / "backend/dayleaf-server")
+        run("lipo", resources / "backend/dayleaf-server", "-verify_arch", arch)
         compile_shell(contents, arch)
-        run("lipo", "-verify_arch", arch, contents / "MacOS/Dayleaf")
+        run("lipo", contents / "MacOS/Dayleaf", "-verify_arch", arch)
         archive = tmp / filename
         run("ditto", "-c", "-k", "--keepParent", app, archive)
         # Check the shipped ZIP, including executable bits and framework symlinks.
