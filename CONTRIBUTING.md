@@ -4,13 +4,13 @@
 
 ## 提交问题或改动
 
-- 普通问题请附应用版本、Windows 版本、安装方式、最短复现步骤、预期和实际结果。截图使用示例笔记，裁掉账号、文件路径和其他窗口。
+- 普通问题请附应用版本、系统版本、处理器类型、安装方式、最短复现步骤、预期和实际结果。截图使用示例笔记，裁掉账号、文件路径和其他窗口。
 - 一次拉取请求集中解决一个问题。写明用户看到的变化和验证方式。修复缺陷时尽量附回归测试。涉及存储格式时说明旧笔记库如何升级和备份。
 - 开发时使用下方的临时笔记库。请勿提交数据库、草稿、模型配置、导出包、个人日志或构建产物。模型测试使用模拟服务。
 
 ## Issues and pull requests
 
-- For ordinary bugs, include the Dayleaf version, Windows version, installation method, minimal steps, expected result and actual result. Use sample notes in screenshots and crop out account names, file paths and other windows.
+- For ordinary bugs, include the Dayleaf version, operating system version, processor, installation method, minimal steps, expected result and actual result. Use sample notes in screenshots and crop out account names, file paths and other windows.
 - Keep each pull request focused. Describe what changes for users and how you tested it. Include a regression test for fixes where possible. Explain upgrades and backup steps for storage changes.
 - Use an isolated notebook as shown below. Keep databases, drafts, model settings, exports, personal logs and build artifacts out of commits. Use mock services for model tests.
 
