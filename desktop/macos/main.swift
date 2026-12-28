@@ -355,11 +355,17 @@ private final class Dayleaf: NSObject, NSApplicationDelegate, NSWindowDelegate,
     }
 }
 
-let app = NSApplication.shared
-private let delegate = Dayleaf()
-app.setActivationPolicy(.regular)
-app.delegate = delegate
-#if SMOKE_TEST
-DispatchQueue.main.asyncAfter(deadline: .now() + 45) { exit(1) }
-#endif
-app.run()
+@main
+private enum DayleafApp {
+    @MainActor
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = Dayleaf()
+        app.setActivationPolicy(.regular)
+        app.delegate = delegate
+        #if SMOKE_TEST
+        DispatchQueue.main.asyncAfter(deadline: .now() + 45) { exit(1) }
+        #endif
+        withExtendedLifetime(delegate) { app.run() }
+    }
+}

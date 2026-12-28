@@ -48,7 +48,7 @@ def notices(resources):
 
 
 def compile_shell(contents, arch, smoke=False):
-    run("xcrun", "swiftc", "-swift-version", "5", "-O", "-target", f"{arch}-apple-macosx{MIN_OS}",
+    run("xcrun", "swiftc", "-swift-version", "5", "-parse-as-library", "-O", "-target", f"{arch}-apple-macosx{MIN_OS}",
         "-framework", "Cocoa", "-framework", "WebKit", *(["-D", "SMOKE_TEST"] if smoke else []),
         MAC / "main.swift", "-o", contents / "MacOS/Dayleaf")
     # Local integrity signature only. No Apple distribution identity is implied.
