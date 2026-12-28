@@ -13,13 +13,16 @@ from urllib.parse import urlsplit, quote
 import model_api
 from auth import Account
 from memory import MemoryUpdates
-from storage import Store
+from storage import Store, valid_image_lines, valid_image_widths
 
 DIST = Path(__file__).resolve().parent / "dist"
-HOME = Path(os.environ.get("SHIYE_HOME") or Path(os.getenv("LOCALAPPDATA", Path.home())) / "Shiye")
+DEFAULT_HOME = (Path.home() / "Library/Application Support/Dayleaf" if sys.platform == "darwin"
+                else Path(os.getenv("LOCALAPPDATA", Path.home())) / "Shiye")
+HOME = Path(os.environ.get("SHIYE_HOME") or DEFAULT_HOME)
 MIMES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".ico": "image/x-icon"}
 MAX_BODY = 65 * 1024 * 1024
+SKINS = ("lake", "coast", "spring", "aurora", "classic")
 
 
 def write_json(path, value):
@@ -86,6 +89,8 @@ class Notebook:
         self.organizing = threading.Lock()
         self.example_file = home / "examples.json"
         self.draft_file = home / "draft.json"
+        self.appearance_file = home / "appearance.json"
+        self.skin = read_optional(self.appearance_file, lambda d: d["skin"] in SKINS).get("skin", "lake")
         if new and with_examples:
             examples(self.store, home)
 
@@ -135,7 +140,18 @@ class Notebook:
                 return self.view(self.memory.save(data, token))
             if action == "settings":
                 return model_api.save_settings(self.home, data)
+            if action == "appearance":
+                if data.get("skin") not in SKINS:
+                    raise ValueError("请选择已有的皮肤。")
+                appearance = {"skin": data["skin"]}
+                write_json(self.appearance_file, appearance)
+                self.skin = appearance["skin"]
+                return appearance
             if action == "draft":
+                if not valid_image_lines(data):
+                    raise ValueError("草稿图片位置无效，请重新调整")
+                if not valid_image_widths(data):
+                    raise ValueError("草稿图片宽度无效，请重新调整")
                 if not data.get("text") and not data.get("images"):
                     self.draft_file.unlink(missing_ok=True)
                 else:
@@ -214,6 +230,10 @@ class Handler(BaseHTTPRequestHandler):
                 draft = read_optional(book.draft_file, lambda data:
                     isinstance(data["text"], str) and isinstance(data["images"], list)
                     and all(isinstance(img, str) for img in data["images"]))
+                if not valid_image_lines(draft):
+                    del draft["imageLines"]
+                if not valid_image_widths(draft):
+                    del draft["imageWidths"]
                 return self.send(200, draft)
         if path == "/api/settings":
             return self.send(200, model_api.get_settings(book.home) | {"home": str(book.home.resolve())})
@@ -225,7 +245,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, raw, mime)
         file = (DIST / (path.lstrip("/") or "index.html")).resolve()
         if file.is_relative_to(DIST) and file.suffix in MIMES and file.is_file():
-            return self.send(200, file.read_bytes(), MIMES[file.suffix])
+            content = file.read_bytes()
+            if file == DIST / "index.html":
+                # Set the palette before first paint. Only a built-in identifier reaches the login screen.
+                content = content.replace(b'data-skin="lake"', f'data-skin="{book.skin}"'.encode(), 1)
+            return self.send(200, content, MIMES[file.suffix])
         self.send(404, {"error": "内容不存在。"})
 
     def do_GET(self):

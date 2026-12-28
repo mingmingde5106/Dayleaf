@@ -8,6 +8,7 @@ __pycache__/
 *.sqlite3*
 *.bak
 model.json
+appearance.json
 draft.json
 examples.json
 WebView2/

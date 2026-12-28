@@ -2,15 +2,21 @@
 
 [简体中文](README.md) · English · [Contribute](CONTRIBUTING.md)
 
-Dayleaf is a local notebook for Windows. Write a quick update while you work, then group scattered notes by project when you have time. Each project has room for three short lines you can catch up on at a glance. You can write them yourself or ask a model for suggestions.
+Dayleaf is a local notebook for Windows and macOS. Write a quick update while you work, then group scattered notes by project when you have time. Each project has room for three short lines you can catch up on at a glance. You can write them yourself or ask a model for suggestions.
 
 The interface and built-in model prompts are in Simplified Chinese. This guide includes the Chinese labels you'll see on screen.
 
-![Dayleaf with the daily note stream and project sidebar](docs/images/overview.png)
+![Dayleaf themes](docs/images/themes.png)
 
 ## Get Dayleaf
 
-[Latest release](https://github.com/mingmingde5106/Dayleaf/releases/latest) · [Windows x64 installer, v1.0.0](https://github.com/mingmingde5106/Dayleaf/releases/download/v1.0.0/Dayleaf-1.0.0-win-x64.msi) · [Portable ZIP, v1.0.0](https://github.com/mingmingde5106/Dayleaf/releases/download/v1.0.0/Dayleaf-1.0.0-win-x64.zip)
+[Latest release](https://github.com/mingmingde5106/Dayleaf/releases/latest) · [Checksums](https://github.com/mingmingde5106/Dayleaf/releases/download/v1.3.0/SHA256SUMS.txt)
+
+**Mac** · [Apple silicon](https://github.com/mingmingde5106/Dayleaf/releases/download/v1.3.0/Dayleaf-1.3.0-mac-arm64.zip) · [Intel](https://github.com/mingmingde5106/Dayleaf/releases/download/v1.3.0/Dayleaf-1.3.0-mac-x64.zip)
+
+Requires macOS 14.5 or later. Extract the ZIP and move `Dayleaf.app` to Applications. The app is ad hoc signed and has no Developer ID signature or Apple notarization. Verify the source and checksum before following [Apple’s guidance](https://support.apple.com/en-us/102445) if macOS prevents opening it. The notebook lives in `~/Library/Application Support/Dayleaf`. Use Command instead of Ctrl for the shortcuts below.
+
+**Windows** · [Installer](https://github.com/mingmingde5106/Dayleaf/releases/download/v1.3.0/Dayleaf-1.3.0-win-x64.msi) · [Portable ZIP](https://github.com/mingmingde5106/Dayleaf/releases/download/v1.3.0/Dayleaf-1.3.0-win-x64.zip)
 
 Use Windows x64 with .NET Framework 4.8 and Microsoft Edge WebView2 Runtime. Both packages include the Python runtime and the built interface. You can start writing without installing development tools or connecting a model.
 
@@ -25,6 +31,10 @@ Both editions use the same notebook under `%LOCALAPPDATA%\Shiye`, including note
 2. Press **Ctrl + /** to focus the editor. Type a note, add an optional tag like `#design`, and press **Ctrl + Enter** to save. **Enter** starts a new line. You can paste or drop images and start a checklist with `- [ ] `.
 3. Press **Ctrl + K** to search the current list. Filter by project, tag or date. Use the **…** menu on a note to assign it to a project. Use **移除示例** to remove untouched sample notes.
 4. Click the lock at the bottom of the sidebar when you step away. Wait for **草稿已保存** before closing with a new note in progress. Changes to an existing note need an explicit save.
+
+In v1.1.2, use the size menu above each picture to choose a preset or drag the slider from 10% to 100% of the text width. Resizing a picture on a saved card saves the change automatically. Double-click a paragraph or use the pencil to edit a note in place. Paste pictures at the caret, drag them between paragraphs, or insert code blocks and links from the toolbar. You can delete a whole code block or turn it into plain text. Save edits with **Ctrl + Enter**. Markdown exports preserve picture placement and original files. Display widths are local to Dayleaf.
+
+In v1.2.0, open **皮肤** at the bottom of the sidebar to preview four illustrated themes, including a dark aurora scene. Choose **应用皮肤** to keep the theme across restarts or press **Esc** to cancel. Choose **原版留白** for the original plain workspace. All artwork works offline.
 
 ## Keep a project in view
 
@@ -51,12 +61,14 @@ Dayleaf excludes image attachments and your notebook login details from these re
 
 ## Protect and back up your notes
 
-The login controls access through the app and its local service. Anyone who can read the unencrypted database, drafts or exports can read their contents. Dayleaf uses Windows DPAPI for saved API keys. There is no cloud sync.
+The login controls access through the app and its local service. Anyone who can read the unencrypted database, drafts or exports can read their contents. Dayleaf uses Windows DPAPI or the macOS login keychain for saved API keys. There is no cloud sync.
 
-- **Readable export** — Choose **设置 → 导出全部笔记**. The ZIP includes Markdown files, images, trash, current project memory and saved summaries. Keep it private. It omits drafts, memory history and credentials. Dayleaf 1.0 does not import these ZIPs.
-- **Restorable backup** — Close Dayleaf. Copy `shiye.sqlite3` and any matching `-wal` and `-shm` files from `%LOCALAPPDATA%\Shiye` together. Include `draft.json` and `examples.json` if present. Before restoring, close Dayleaf and save a separate copy of the current notebook.
+- **Readable export** — Choose **设置 → 导出全部笔记**. The ZIP includes Markdown files, images, trash, current project memory and saved summaries. Keep it private. It omits drafts, memory history and credentials. Dayleaf does not import these ZIPs.
+- **Restorable backup** — Close Dayleaf. Copy the entire data folder listed in **设置** (Settings), including the database, its companion files, drafts and appearance settings. Reenter API keys on a new computer. Before restoring, close Dayleaf and save a separate copy of the current notebook.
 
 ## Build from source
+
+For Mac builds, follow the [macOS instructions](CONTRIBUTING.md#macos).
 
 On Windows x64, install PowerShell 7, Node.js 22.12+ with npm, and Python 3.12+ with `python3.exe` on PATH. Use a PowerShell session in the repository root.
 
@@ -69,4 +81,4 @@ The release script runs `npm run build` and packages the Windows app. The first 
 
 ## License
 
-Dayleaf is available under the [MIT License](LICENSE). Third-party components retain their own terms. See [frontend notices](THIRD_PARTY.txt), [WebView2 license](desktop/WebView2.LICENSE.txt), [WebView2 notices](desktop/WebView2.NOTICE.txt) and `runtime\LICENSE.txt` in the packaged app.
+Dayleaf is available under the [MIT License](LICENSE). Third-party components retain their own terms. See [frontend notices](THIRD_PARTY.txt), [WebView2 license](desktop/WebView2.LICENSE.txt), [WebView2 notices](desktop/WebView2.NOTICE.txt) and the bundled notices under `runtime\LICENSE.txt` on Windows or `Contents/Resources/Licenses` on macOS.

@@ -1,0 +1,51 @@
+name: Build and test macOS
+on:
+  workflow_dispatch:
+  push:
+    branches: ['release/**']
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - name: Install build tools
+        run: |
+          npm ci --no-audit --no-fund
+          python3 -m venv .venv
+          .venv/bin/python -m pip install -r desktop/macos/requirements.txt
+          node node_modules/playwright-core/cli.js install webkit
+      - name: Test backend and formatting in temporary storage
+        env:
+          SHIYE_HOME: ${{ runner.temp }}/notebook
+          DAYLEAF_TEST_KEYCHAIN: '1'
+        run: npm test
+      - name: Package, verify ZIP and launch WKWebView
+        run: .venv/bin/python -B desktop/macos/build.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dayleaf-mac-${{ matrix.arch }}
+          path: release/Dayleaf-*-mac-${{ matrix.arch }}.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

@@ -10,8 +10,8 @@ Keep private data out of reports. For security concerns, see CONTRIBUTING.md.
 **使用环境 / Environment**
 
 - Dayleaf 版本 / Version
-- Windows 版本 / Windows version
-- 安装版或免安装版 / MSI or ZIP
+- 操作系统版本 / Windows or macOS version
+- 安装包 / Windows MSI, Windows ZIP, Apple Silicon or Intel Mac
 
 **如何复现 / Steps to reproduce**
 

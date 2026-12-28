@@ -25,19 +25,9 @@ dialog::backdrop {
   justify-content: space-between;
   margin: 0 -4px 21px 0;
 }
-.modal-inner:has(.editing) {
-  overflow: visible;
-}
-.editing {
-  box-shadow: none;
-}
-.editing textarea {
-  min-height: 136px;
-  max-height: 32vh;
-}
 .modal-inner .muted {
   font-size: 13px;
-  color: #778084;
+  color: var(--gray);
   line-height: 1.8;
   margin: 9px 0;
   overflow-wrap: anywhere;
@@ -49,7 +39,7 @@ footer {
 }
 .app-version {
   margin-right: auto;
-  color: #64756f;
+  color: var(--gray);
 }
 .field {
   display: block;
@@ -61,11 +51,11 @@ footer {
 .proposal input[type='text'],
 .proposal textarea,
 select {
-  border: 1px solid #dce3df;
+  border: 1px solid var(--edge);
   border-radius: 8px;
   padding: 8px 10px;
   font-size: 14px;
-  background: white;
+  background: var(--paper);
   min-width: 0;
 }
 .field input {
@@ -78,8 +68,8 @@ select {
 .proposal input:focus,
 .proposal textarea:focus,
 select:focus {
-  border-color: #74c5a8;
-  box-shadow: 0 0 0 3px #e5f6ed;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--ring);
 }
 .swatches {
   display: flex;
@@ -95,7 +85,7 @@ select:focus {
 }
 .swatches button[aria-pressed='true'] {
   box-shadow:
-    0 0 0 2px white,
+    0 0 0 2px var(--paper),
     0 0 0 4px var(--tone);
 }
 .danger,
@@ -103,7 +93,7 @@ select:focus {
 .plain.danger:hover,
 .icon.danger:hover,
 .error {
-  color: #ce514b;
+  color: var(--danger);
 }
 .error,
 .notice {
@@ -121,7 +111,7 @@ select:focus {
 }
 .tabs {
   display: flex;
-  background: #f2f4f3;
+  background: var(--faint);
   padding: 4px;
   border-radius: 9px;
   margin: 10px 0 16px;
@@ -132,10 +122,10 @@ select:focus {
   font-size: 13px;
   height: 32px;
   border-radius: 6px;
-  color: #76827c;
+  color: var(--gray);
 }
 .tabs .active {
-  background: white;
+  background: var(--paper);
   color: var(--deep);
   box-shadow: 0 1px 4px #091e1214;
   font-weight: 600;
@@ -188,8 +178,8 @@ select:focus {
 }
 .model-button {
   max-width: 45%;
-  background: #f3f1ff;
-  color: #6a58bf;
+  background: var(--secondary-bg);
+  color: var(--secondary);
   height: 31px;
   padding: 0 11px;
   overflow: hidden;
@@ -221,7 +211,7 @@ select:focus {
   cursor: pointer;
 }
 .choice:hover {
-  background: #f7faf9;
+  background: var(--faint);
 }
 .choice + .choice {
   border-top: 1px solid var(--line);
@@ -312,6 +302,7 @@ select:focus {
   }
   .workspace {
     padding: 28px;
+    --inset: 28px;
     gap: 24px;
     grid-template-columns: minmax(0, 1fr) 245px;
   }
@@ -339,9 +330,10 @@ select:focus {
 }
 @media (max-width: 1119px) {
   .workspace {
+    --inset: 36px;
     grid-template-columns: minmax(0, 1fr);
     max-width: 885px;
-    padding: 27px 36px 50px;
+    padding: 27px var(--inset) 50px;
   }
   .insights {
     display: none;
@@ -375,7 +367,7 @@ select:focus {
   .workspace {
     padding-top: 23px;
   }
-  .editor textarea {
+  .editor .ProseMirror {
     min-height: 65px;
   }
   .day-head {
@@ -387,7 +379,8 @@ select:focus {
     --side: 194px;
   }
   .workspace {
-    padding: 23px 22px 45px;
+    --inset: 22px;
+    padding: 23px var(--inset) 45px;
   }
   .local {
     display: none;
@@ -426,7 +419,8 @@ select:focus {
     z-index: 11;
   }
   .workspace {
-    padding: 18px 16px 34px;
+    --inset: 16px;
+    padding: 18px var(--inset) 34px;
   }
   .search {
     flex: 1;
@@ -450,7 +444,7 @@ select:focus {
 }
 @media (max-width: 550px) {
   .workspace {
-    padding-inline: 12px;
+    --inset: 12px;
   }
   kbd,
   .ai-btn span,
@@ -485,9 +479,6 @@ select:focus {
   }
   .tools .icon {
     width: 28px;
-  }
-  .modal-inner:has(.editing) {
-    overflow: auto;
   }
   .card header {
     gap: 5px;

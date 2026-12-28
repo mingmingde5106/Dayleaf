@@ -1,0 +1,104 @@
+.note-link {
+  display: inline;
+  color: var(--deep);
+  text-decoration: underline;
+  text-decoration-color: var(--focus);
+  text-underline-offset: 3px;
+}
+.note-link:hover {
+  color: var(--green);
+  text-decoration-color: currentColor;
+}
+.note-inline-code,
+.note-code code {
+  font-family: Menlo, Consolas, 'Microsoft YaHei UI', monospace;
+  font-size: 0.94em;
+  tab-size: 4;
+}
+.note-inline-code {
+  padding: 0.06em 0.3em;
+  color: var(--deep);
+  background: var(--soft);
+  border-radius: 4px;
+  box-decoration-break: clone;
+}
+.note-code {
+  margin-block: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--faint);
+  overflow: hidden;
+}
+.note-code .code-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--gray);
+  font-size: 12px;
+  user-select: none;
+}
+.code-head span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.code-head button {
+  flex: none;
+  gap: 5px;
+}
+.code-head button:hover {
+  color: var(--deep);
+}
+.code-head button svg {
+  width: 14px;
+  height: 14px;
+}
+.note-code pre {
+  margin: 0;
+  padding: 11px 14px;
+  font: inherit;
+  line-height: 1.65;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.ProseMirror .code-line.code-start {
+  position: relative;
+  padding-inline-end: 147px;
+  overflow-wrap: anywhere;
+}
+.ProseMirror .code-actions {
+  position: absolute;
+  top: 0;
+  right: 5px;
+  display: flex;
+  gap: 3px;
+  white-space: nowrap;
+  user-select: none;
+  color: var(--gray);
+  font:
+    12px/24px -apple-system,
+    'Microsoft YaHei UI',
+    sans-serif;
+}
+.code-actions button {
+  border-radius: 5px;
+  padding-inline: 6px;
+}
+/* Keep control labels out of the editable paragraph's text and copied selections. */
+.code-actions button::before {
+  content: attr(aria-label);
+}
+.code-actions button:hover,
+.code-actions button:focus-visible {
+  background: var(--hover);
+  color: var(--deep);
+}
+.code-actions button:last-child:hover,
+.code-actions button:last-child:focus-visible {
+  background: #fae8e6;
+  color: #a03e35;
+}

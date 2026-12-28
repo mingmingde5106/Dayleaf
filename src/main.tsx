@@ -17,6 +17,7 @@ import {
   Inbox,
   LockKeyhole,
   NotebookText,
+  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
@@ -38,7 +39,6 @@ import {
   shortDate,
   emptyDraft,
   err,
-  getTags,
   type Change,
   type Draft,
   type Note,
@@ -46,16 +46,21 @@ import {
   type Project,
   setSession,
 } from './data'
-import { Body, Card, Editor, formats, formatIcons } from './notes'
-import { Calendar, Modal, Popover, ProjectName, Wander, Wordmark } from './ui'
+import { Body, Card, formats, formatIcons } from './notes'
+import { Editor, type EditorProps } from './editor'
+import { hasTodo, noteTags } from './format'
+import { Calendar, Modal, Popover, ProjectName, Wander, Wordmark, isMac, saveShortcut } from './ui'
 import { Lightbox, Organize, Preferences, ProjectEditor } from './dialogs'
 import { Access, PasswordDialog, type Boot } from './account'
 import { ProjectMemory } from './memory'
+import { currentSkin, SkinPicker, skins } from './skins'
 import './style.css'
 import './modals.css'
+import './skins.css'
 
 type Scope = 'all' | 'star' | 'free' | 'reports' | 'trash' | { project: Project } | { tag: string }
 type Popup =
+  | 'skins'
   | 'settings'
   | 'password'
   | 'clear'
@@ -63,7 +68,6 @@ type Popup =
   | 'calendar'
   | 'add'
   | 'assign'
-  | { edit: Note }
   | { purge: Note }
   | { remove: number }
   | { viewer: Note; random: boolean }
@@ -76,12 +80,13 @@ function App({ initial }: { initial: Boot }) {
   const [book, setBook] = useState(initial.book)
   const [model, setModel] = useState(initial.settings)
   const [draft, setDraft] = useState(initial.draft)
-  const [edit, setEdit] = useState(emptyDraft)
+  const [edit, setEdit] = useState<{ note: Note; draft: Draft; point?: EditorProps['point'] } | null>(null)
   const [draftStatus, setStatus] = useState(
     initial.draft.text || initial.draft.images.length ? '已恢复草稿' : '',
   )
   const [scope, setScope] = useState<Scope>('all')
   const [popup, open] = useState<Popup>(null)
+  const [skin, setSkin] = useState(currentSkin)
   const [large, zoom] = useState('')
   const [calendarDate, setDate] = useState('')
   const [query, search] = useState('')
@@ -100,6 +105,7 @@ function App({ initial }: { initial: Boot }) {
   const searchBox = useRef<HTMLInputElement>(null)
   const scroller = useRef<HTMLElement>(null)
   const draftQueue = useRef(Promise.resolve())
+  const draftVersion = useRef(0)
   const saveDraftTimer = useRef<number>(0)
   const { projects, notes, reports } = book
   const live = useMemo(() => notes.filter(notDeleted), [notes])
@@ -109,7 +115,7 @@ function App({ initial }: { initial: Boot }) {
     for (const n of live) {
       const date = dateOf(n.createdAt)
       days.set(date, (days.get(date) ?? 0) + 1)
-      for (const t of getTags(n.text)) tags.set(t, (tags.get(t) ?? 0) + 1)
+      for (const t of noteTags(n)) tags.set(t, (tags.get(t) ?? 0) + 1)
     }
     return [days, [...tags].sort((a, b) => b[1] - a[1])] as const
   }, [live])
@@ -126,11 +132,10 @@ function App({ initial }: { initial: Boot }) {
     const names = new Map(projects.map((p) => [p.id, p.name]))
     const matching = (trash ? notes.filter((n) => n.deletedAt) : live).filter((n) => {
       if (project && project.id !== n.projectId) return false
-      if (tag && !getTags(n.text).some((t) => t === tag || t.startsWith(tag + '/'))) return false
+      if (tag && !noteTags(n).some((t) => t === tag || t.startsWith(tag + '/'))) return false
       if ((scope === 'star' && !n.starred) || (scope === 'free' && n.projectId)) return false
       if (calendarDate && dateOf(n.createdAt) !== calendarDate) return false
-      if ((format === 'todo' && !/^- \[[ xX]\] /m.test(n.text)) || (format === 'image' && !n.images.length))
-        return false
+      if ((format === 'todo' && !hasTodo(n)) || (format === 'image' && !n.images.length)) return false
       if (!query) return true
       const haystack = (n.text + ' ' + (n.projectId ? names.get(n.projectId) : '未归类')).toLowerCase()
       return words.every((w) => haystack.includes(w))
@@ -161,17 +166,19 @@ function App({ initial }: { initial: Boot }) {
   }
   function storeDraft(next: Draft) {
     window.clearTimeout(saveDraftTimer.current)
+    const version = ++draftVersion.current
     draftQueue.current = draftQueue.current.then(async () => {
       try {
         await api('draft', next)
-        setStatus(next.text || next.images.length ? '草稿已保存' : '')
+        if (draftVersion.current === version) setStatus(next.text || next.images.length ? '草稿已保存' : '')
       } catch {
-        setStatus('草稿未保存')
+        if (draftVersion.current === version) setStatus('草稿未保存')
       }
     })
     return draftQueue.current
   }
   function updateDraft(next: Draft) {
+    draftVersion.current++
     setDraft(next)
     setStatus('')
     window.clearTimeout(saveDraftTimer.current)
@@ -179,6 +186,8 @@ function App({ initial }: { initial: Boot }) {
   }
   async function lock() {
     if (locking) return
+    if (edit && edit.note !== edit.draft && !window.confirm('还有未保存的笔记修改，放弃修改并锁定拾页？'))
+      return
     setLocking(true)
     try {
       await storeDraft(draft)
@@ -206,6 +215,20 @@ function App({ initial }: { initial: Boot }) {
         ...emptyDraft,
         projectId: typeof next === 'object' && 'project' in next ? next.project.id : null,
       })
+  }
+  const editingVisible = edit && !history && filtered.slice(0, limit).some((n) => n.id === edit.note.id)
+  function resumeEdit() {
+    if (!edit) return
+    if (!editingVisible) {
+      go('all')
+      setOldest(false)
+      setLimit(Math.max(50, live.findIndex((n) => n.id === edit.note.id) + 1))
+    }
+    requestAnimationFrame(() => {
+      const field = document.getElementById('edit-text')
+      field?.scrollIntoView({ block: 'nearest' })
+      field?.focus({ preventScroll: true })
+    })
   }
   function pickDate(d: string) {
     if (history || trash) go('all', d)
@@ -238,6 +261,14 @@ function App({ initial }: { initial: Boot }) {
     const shortcut = (e: KeyboardEvent) => {
       if (popup || e.isComposing || large || document.querySelector('dialog[open]')) return
       if (e.key === 'Escape') {
+        if (edit && document.querySelector('.card.editing')?.contains(e.target as Node)) {
+          if (
+            !document.querySelector('.card.editing .popover') &&
+            (edit.note === edit.draft || window.confirm('放弃这次修改？'))
+          )
+            setEdit(null)
+          return
+        }
         setMenu('')
         search('')
         searchBox.current?.blur()
@@ -285,7 +316,6 @@ function App({ initial }: { initial: Boot }) {
   )
   const toggleMenu = (key: string) => setMenu(menu === key ? '' : key)
   const current = popup && typeof popup === 'object' ? popup : null
-  const editNote = current && 'edit' in current ? current.edit : undefined
   const view = current && 'viewer' in current ? current : undefined
   const isProjectPopup = popup === 'add' || popup === 'assign' || (current && 'project' in current)
   const navItems = [
@@ -295,7 +325,15 @@ function App({ initial }: { initial: Boot }) {
     ['reports', History, reports.length],
   ] as const
   return (
-    <div className={'app' + (compact ? ' compact' : '')}>
+    <div
+      className={'app' + (compact ? ' compact' : '')}
+      data-unsaved={
+        (edit && edit.note !== edit.draft) ||
+        ((draft.text || draft.images.length) && draftStatus !== '草稿已保存' && draftStatus !== '已恢复草稿')
+          ? ''
+          : undefined
+      }
+    >
       {!compact && <button className="shade" aria-label="隐藏导航" onClick={() => setCompact(true)} />}
       <aside>
         <div className="brand">
@@ -386,6 +424,19 @@ function App({ initial }: { initial: Boot }) {
             <Trash2 />
             回收站
           </button>
+          <button
+            className="skin-open"
+            title="更换皮肤"
+            aria-label="更换皮肤"
+            onClick={() => {
+              if (window.innerWidth < 780) setCompact(true)
+              open('skins')
+            }}
+          >
+            <Palette />
+            皮肤
+            <small>{skins[skin]}</small>
+          </button>
           <div className="account-row">
             <button onClick={() => open('settings')} title="设置">
               <Gear />
@@ -431,19 +482,32 @@ function App({ initial }: { initial: Boot }) {
                     <X />
                   </button>
                 ) : (
-                  <kbd>Ctrl K</kbd>
+                  <kbd>{isMac ? '⌘ K' : 'Ctrl K'}</kbd>
                 )}
               </label>
               <button className="sm-calendar icon" title="日历" onClick={() => open('calendar')}>
                 <CalendarDays />
               </button>
               {!trash && !history && (
-                <button className="ai-btn" onClick={() => open('organize')}>
+                <button
+                  className="ai-btn"
+                  title="AI 整理"
+                  aria-label="AI 整理"
+                  onClick={() => open('organize')}
+                >
                   <Sparkles />
                   <span>AI 整理</span>
                 </button>
               )}
             </header>
+            {edit && !editingVisible && (
+              <div className="resume-edit">
+                有一条笔记正在编辑
+                <button className="link" onClick={resumeEdit}>
+                  返回编辑
+                </button>
+              </div>
+            )}
             {project && !query && (
               <ProjectMemory
                 key={project.id}
@@ -614,10 +678,30 @@ function App({ initial }: { initial: Boot }) {
                           sample={book.examples.includes(n.id)}
                           notify={notify}
                           zoom={zoom}
-                          edit={() => {
-                            setEdit(n)
-                            open({ edit: n })
+                          edit={(point) => {
+                            if (edit && edit.note !== edit.draft) {
+                              notify('请先保存或取消正在编辑的笔记')
+                              resumeEdit()
+                            } else setEdit({ note: n, draft: n, point })
                           }}
+                          editor={
+                            edit?.note.id === n.id && !trash
+                              ? {
+                                  point: edit.point,
+                                  draft: edit.draft,
+                                  update: (draft) => setEdit({ ...edit, draft, point: undefined }),
+                                  cancel: () => setEdit(null),
+                                  save: async () => {
+                                    if (
+                                      await change('note.edit', { ...edit.note, ...edit.draft }, '已保存修改')
+                                    )
+                                      setEdit(null)
+                                  },
+                                  projects,
+                                  tags: tags.map(([t]) => t),
+                                }
+                              : undefined
+                          }
                           purge={() => open({ purge: n })}
                           goProject={(p) => go({ project: p })}
                         />
@@ -649,7 +733,7 @@ function App({ initial }: { initial: Boot }) {
                         <small>
                           {scope === 'star'
                             ? '点击笔记右上角的星星，方便以后回看。'
-                            : '在上方随手记一笔，按 Ctrl + Enter 保存。'}
+                            : `在上方随手记一笔，按 ${saveShortcut} 保存。`}
                         </small>
                       )
                     )}
@@ -678,6 +762,17 @@ function App({ initial }: { initial: Boot }) {
           </section>
         </div>
       </main>
+      {popup === 'skins' && (
+        <SkinPicker
+          active={skin}
+          close={close}
+          applied={(choice) => {
+            setSkin(choice)
+            close()
+            notify('已应用「' + skins[choice] + '」')
+          }}
+        />
+      )}
       {popup === 'calendar' && (
         <Modal title="记录日历" close={close}>
           {cal}
@@ -739,20 +834,6 @@ function App({ initial }: { initial: Boot }) {
           configure={() => open('settings')}
           applied={() => go('reports')}
         />
-      )}
-      {editNote && (
-        <Modal title="编辑笔记" close={close} wide>
-          <Editor
-            draft={edit}
-            update={setEdit}
-            save={async () => {
-              if (await change('note.edit', { ...editNote, ...edit }, '已保存修改')) close()
-            }}
-            cancel={close}
-            projects={projects}
-            tags={tags.map(([t]) => t)}
-          />
-        </Modal>
       )}
       {view && (
         <Modal title={view.random ? '随机漫步' : '来源笔记'} close={close} wide>

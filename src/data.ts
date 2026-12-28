@@ -7,6 +7,24 @@ export interface Draft {
   text: string
   projectId: number | null
   images: string[]
+  /** Number of text lines before each image, in display order. Older notes have a trailing gallery. */
+  imageLines?: number[]
+  /** Width as a percentage of the note column, or zero for the original automatic layout. */
+  imageWidths?: number[]
+}
+export function noteSections({ text, images, imageLines, imageWidths }: Draft) {
+  const rows = text ? text.split('\n') : []
+  const sections: { start: number; rows: string[]; images: { src: string; width: number }[] }[] = []
+  let start = 0
+  for (const [i, src] of images.entries()) {
+    const line = imageLines?.[i] ?? rows.length
+    const end = Number.isInteger(line) ? Math.min(rows.length, Math.max(start, line)) : rows.length
+    if (start !== end || !sections.length) sections.push({ start, rows: rows.slice(start, end), images: [] })
+    sections[sections.length - 1].images.push({ src, width: imageWidths?.[i] ?? 0 })
+    start = end
+  }
+  if (start < rows.length) sections.push({ start, rows: rows.slice(start), images: [] })
+  return sections
 }
 export interface Note extends Draft {
   id: number
@@ -84,9 +102,6 @@ export function dayLabel(date: string, today: string) {
   return [prefix || label, (prefix ? label + '  ' : '') + '星期' + weekdays[(day.getDay() + 6) % 7]]
 }
 export const tagPattern = /(?:^|[\s，。；、！：,;！!?？(（])([#＃][\p{L}\p{N}_/-]+)/gu
-export function getTags(text: string) {
-  return [...new Set(Array.from(text.matchAll(tagPattern), (m) => m[1].slice(1)))]
-}
 // The key only lives in the current window. A restart or lock requires a new login.
 let session = ''
 export const setSession = (token: string) => {

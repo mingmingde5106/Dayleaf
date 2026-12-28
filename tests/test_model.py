@@ -10,6 +10,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
+import mac_keychain
 import model_api
 
 
@@ -96,6 +97,73 @@ output.write_text(""" + repr(json.dumps(RESULT, ensure_ascii=False)) + """, enco
         self.assertEqual((system["role"], data["role"]), ("system", "user"))
         self.assertNotIn("private", data["content"])
         self.assertIn(NOTES[1]["text"], data["content"])
+
+    @patch.object(sys, "platform", "darwin")
+    def test_mac_cli_searches_finder_and_homebrew_locations(self):
+        with patch.dict(os.environ, PATH="/usr/bin:/bin"), patch("model_api.shutil.which") as which:
+            which.return_value = "/opt/homebrew/bin/codex"
+            self.assertEqual(model_api._codex_command(), [which.return_value])
+            folders = which.call_args.kwargs["path"].split(os.pathsep)
+            self.assertIn("/opt/homebrew/bin", folders)
+            self.assertIn("/usr/local/bin", folders)
+            self.assertIn("/Applications/Codex.app/Contents/Resources", folders)
+
+    @patch.object(sys, "platform", "darwin")
+    def test_keychain_references_and_save_rollback(self):
+        server = self.start_api()
+        items = {}
+
+        def item(operation, endpoint, ref, value=None):
+            if operation == "add":
+                items[endpoint, ref] = value
+            if operation == "remove":
+                del items[endpoint, ref]
+            if operation == "read":
+                if (endpoint, ref) not in items:
+                    raise ValueError("missing item")
+                return items[endpoint, ref]
+
+        with patch.object(mac_keychain, "_item", side_effect=item):
+            config = self.root / "model.json"
+            model_api.save_settings(self.root, {**self.config, "apiKey": KEY})
+            first = json.loads(config.read_text())
+            self.assertRegex(first["key"], r"^keychain:[0-9a-f]{32}$")
+            self.assertNotIn(KEY, config.read_text())
+            self.assertNotIn("keychain:", str(model_api.get_settings(self.root)))
+            # A malformed or copied configuration must not redirect the saved credential.
+            config.write_text(json.dumps({**first, "baseUrl": first["baseUrl"] + "/other"}))
+            with self.assertRaisesRegex(ValueError, "密钥"):
+                model_api.organize(self.root, NOTES, PROJECTS)
+            self.assertFalse(server.calls)
+            config.write_text(json.dumps(first))
+            with patch.object(Path, "replace", side_effect=OSError):
+                with self.assertRaisesRegex(ValueError, "保存失败"):
+                    model_api.save_settings(self.root, {**self.config, "apiKey": KEY + "2"})
+            self.assertEqual(items, {(first["baseUrl"], first["key"]): KEY.encode()})
+            self.assertEqual(first, json.loads(config.read_text()))
+            model_api.save_settings(self.root, {**self.config, "apiKey": KEY + "3"})
+            self.assertEqual(list(items.values()), [(KEY + "3").encode()])
+            model_api.organize(self.root, NOTES, PROJECTS)
+            self.assertEqual(server.calls[-1][1], "Bearer " + KEY + "3")
+            changed = model_api.save_settings(self.root, {**self.config, "baseUrl": first["baseUrl"] + "/new"})
+            self.assertFalse(changed["hasKey"])
+            self.assertFalse(items)
+            model_api.save_settings(self.root, {**self.config, "apiKey": KEY})
+            model_api.save_settings(self.root, {**self.config, "apiKey": ""})
+            self.assertFalse(items)
+
+    @unittest.skipUnless(sys.platform == "darwin" and os.getenv("DAYLEAF_TEST_KEYCHAIN") == "1",
+                         "Run only with an isolated macOS test keychain")
+    def test_native_keychain_round_trip_and_endpoint_binding(self):
+        endpoint = "https://test.invalid/v1"
+        ref = mac_keychain.add(endpoint, KEY.encode())
+        self.addCleanup(mac_keychain.remove, endpoint, ref)
+        self.assertEqual(mac_keychain.read(endpoint, ref), KEY.encode())
+        with self.assertRaises(ValueError):
+            mac_keychain.read(endpoint + "/other", ref)
+        mac_keychain.remove(endpoint, ref)
+        with self.assertRaises(ValueError):
+            mac_keychain.read(endpoint, ref)
 
     @unittest.skipUnless(os.name == "nt", "Windows DPAPI")
     def test_key_is_protected_never_returned_and_cleared_on_url_change(self):

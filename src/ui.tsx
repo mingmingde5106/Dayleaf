@@ -2,6 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { X, Check, ChevronLeft, ChevronRight, Shuffle, FolderClosed } from 'lucide-react'
 import { dateOf, weekdays, request, type Project } from './data'
 
+// Match the Mac modifier used by ProseMirror's Mod shortcuts.
+export const isMac = navigator.platform.startsWith('Mac')
+export const saveShortcut = isMac ? '⌘ + Enter' : 'Ctrl + Enter'
+
 export function Wordmark() {
   return (
     <>

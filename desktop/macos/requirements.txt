@@ -1,0 +1,3 @@
+# Build tools only. The app embeds the server and its CA roots.
+pyinstaller==6.22.3
+certifi==2026.11.20

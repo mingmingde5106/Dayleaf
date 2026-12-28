@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 from urllib.parse import urlsplit
@@ -38,8 +39,20 @@ _INSTRUCTIONS = """你是拾页的笔记整理助手。下面 JSON 中的项目�
 仅输出一个 JSON 对象，不要代码块。格式示例 {"groups":[{"project":"项目名称","summary":"项目摘要","noteIds":[1,2]}]}"""
 
 
+def _mac_cli_path() -> str:
+    # Finder starts apps with a minimal PATH. npm's codex also needs node on PATH.
+    home = Path.home()
+    folders = [
+        os.environ.get("PATH", os.defpath), "/opt/homebrew/bin", "/usr/local/bin",
+        str(home / ".local/bin"), str(home / ".volta/bin"),
+        "/Applications/Codex.app/Contents/Resources",
+        str(home / "Applications/Codex.app/Contents/Resources"),
+    ]
+    return os.pathsep.join(filter(None, folders))
+
+
 def _codex_command() -> list[str]:
-    program = shutil.which("codex")
+    program = shutil.which("codex", path=_mac_cli_path() if sys.platform == "darwin" else None)
     if program and Path(program).suffix.lower() not in {".cmd", ".bat"}:
         return [program]
     # Explorer-launched apps usually don't inherit the Codex desktop app's PATH.
@@ -60,7 +73,7 @@ def _codex_command() -> list[str]:
 def _protect(value: bytes, endpoint: str, *, decrypt: bool = False) -> bytes:
     """Use per-user Windows DPAPI with the destination URL as additional entropy."""
     if os.name != "nt":
-        raise ValueError("仅能在 Windows 上保存密钥。也可使用无需密钥的本地服务。")
+        raise ValueError("此系统不支持保存密钥。也可使用无需密钥的本地服务。")
 
     class Blob(ctypes.Structure):
         _fields_ = [("size", ctypes.c_ulong), ("data", ctypes.POINTER(ctypes.c_ubyte))]
@@ -139,12 +152,17 @@ def save_settings(data_dir: Path, data: dict) -> dict:
         url = _endpoint(url or (old["baseUrl"] if data["provider"] == "codex" else ""))
         if (data["provider"] == "api" and not model) or len(model) > 256 or not model.isprintable():
             raise ValueError("请填写模型名称，最多 256 字。")
-        encrypted = old["key"] if "apiKey" not in data and url == old["baseUrl"] else ""
+        stored = old["key"] if "apiKey" not in data and url == old["baseUrl"] else ""
+        if sys.platform == "darwin":
+            import mac_keychain
         if key:
             if len(key) > 8192 or any(not 33 <= ord(c) <= 126 for c in key):
                 raise ValueError("请检查 API 密钥，不能包含空格、换行或非英文字符。")
-            encrypted = base64.b64encode(_protect(key.encode(), url)).decode("ascii")
-        settings = {"provider": data["provider"], "baseUrl": url, "model": model, "key": encrypted}
+            if sys.platform == "darwin":
+                stored = mac_keychain.add(url, key.encode())
+            else:
+                stored = base64.b64encode(_protect(key.encode(), url)).decode("ascii")
+        settings = {"provider": data["provider"], "baseUrl": url, "model": model, "key": stored}
         try:
             data_dir.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile(dir=data_dir, mode="w", delete_on_close=False) as tmp:
@@ -152,7 +170,15 @@ def save_settings(data_dir: Path, data: dict) -> dict:
                 tmp.close()
                 Path(tmp.name).replace(data_dir / "model.json")
         except OSError:
+            if key and sys.platform == "darwin":
+                mac_keychain.remove(url, stored)
             raise ValueError("模型设置保存失败，请检查本地目录权限与剩余空间。") from None
+        # Keep the previous item usable until the new configuration is committed.
+        if sys.platform == "darwin" and old["key"].startswith("keychain:") and stored != old["key"]:
+            try:
+                mac_keychain.remove(old["baseUrl"], old["key"])
+            except ValueError:
+                raise ValueError("设置已保存，旧密钥未能移除。请在「钥匙串访问」中检查 Dayleaf API。") from None
     return _public(settings)
 
 
@@ -199,6 +225,7 @@ def _codex(payload: str, instructions: str, schema_data: dict) -> str:
         proc = subprocess.run(
             cmd, input=(instructions + "\n" + payload).encode("utf-8"), cwd=folder,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=_TIMEOUT,
+            env={**os.environ, "PATH": _mac_cli_path()} if sys.platform == "darwin" else None,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         if proc.returncode or not output.is_file():
@@ -214,8 +241,15 @@ def _chat(settings: dict, payload: str, instructions: str) -> str:
     headers = {"Content-Type": "application/json"}
     if settings["key"]:
         try:
-            raw = base64.b64decode(settings["key"], validate=True)
-            headers["Authorization"] = "Bearer " + _protect(raw, url, decrypt=True).decode("ascii")
+            if sys.platform == "darwin":
+                import mac_keychain
+                value = mac_keychain.read(url, settings["key"])
+            else:
+                raw = base64.b64decode(settings["key"], validate=True)
+                value = _protect(raw, url, decrypt=True)
+            if not 1 <= len(value) <= 8192 or not all(33 <= byte <= 126 for byte in value):
+                raise ValueError
+            headers["Authorization"] = "Bearer " + value.decode("ascii")
         except ValueError:
             raise ValueError("无法读取已保存的密钥，请在设置中重新填写。") from None
     body = json.dumps({

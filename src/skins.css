@@ -1,0 +1,518 @@
+/* Each scene has a portrait-friendly cover and a separate wide composition for the notebook. */
+:root[data-skin='lake'] {
+  --scene: url('/lake.svg');
+  --panorama: url('/skins/lake-wide.svg');
+  --postcard: url('/wander.svg');
+  --corner-art: url('/skins/forest.svg');
+  --canvas: #edf5f1;
+  --rail: #f4faf6;
+  --text: #193f37;
+  --ink: #28443f;
+  --gray: #506e66;
+  --light: #637e76;
+  --button: #147f63;
+  --button-hover: #096d55;
+  --deep: #136e55;
+  --secondary: #2f6257;
+}
+:root[data-skin='coast'] {
+  --scene: url('/skins/coast.svg');
+  --panorama: url('/skins/coast-wide.svg');
+  --corner-art: url('/skins/coast-corner.svg');
+  --canvas: #fbefe3;
+  --rail: #fff6e9;
+  --paper: #fffcf5;
+  --text: #59362f;
+  --ink: #503831;
+  --gray: #805949;
+  --light: #916959;
+  --button: #b54c2e;
+  --button-hover: #9e3920;
+  --deep: #9a3d22;
+  --secondary: #255960;
+  --logo: hue-rotate(222deg) saturate(1.5);
+  --corner: 9px;
+}
+:root[data-skin='spring'] {
+  --scene: url('/skins/spring.svg');
+  --panorama: url('/skins/spring-wide.svg');
+  --corner-art: url('/skins/spring-corner.svg');
+  --canvas: #f7edf3;
+  --rail: #fff5f8;
+  --paper: #fffcfe;
+  --text: #573652;
+  --ink: #503a4c;
+  --gray: #7d5b75;
+  --light: #8f6a82;
+  --button: #ad426a;
+  --button-hover: #932c54;
+  --deep: #95335c;
+  --secondary: #684b90;
+  --logo: hue-rotate(177deg) saturate(1.25);
+  --corner: 21px;
+}
+:root[data-skin='aurora'] {
+  color-scheme: dark;
+  --scene: url('/skins/aurora.svg');
+  --panorama: url('/skins/aurora-wide.svg');
+  --corner-art: url('/skins/forest.svg');
+  --canvas: #101b33;
+  --rail: #17243f;
+  --paper: #1d2c49;
+  --text: #f2f6ff;
+  --ink: #dce7fb;
+  --gray: #b4c4e1;
+  --light: #a0b4d6;
+  --button: #78e2d2;
+  --button-hover: #a0f2e3;
+  --button-ink: #0a363a;
+  --deep: #8ce6da;
+  --secondary: #d1c8ff;
+  --danger: #ff9a9f;
+  --logo: hue-rotate(30deg) saturate(0.87) brightness(1.12);
+  --corner: 16px;
+}
+
+:root:not([data-skin='classic']) {
+  --green: var(--button);
+  --faint: color-mix(in srgb, var(--canvas), var(--paper) 30%);
+  --soft: color-mix(in srgb, var(--button) 10%, var(--paper));
+  --hover: color-mix(in srgb, var(--button) 18%, var(--paper));
+  --edge: color-mix(in srgb, var(--gray) 29%, var(--paper));
+  --line: color-mix(in srgb, var(--gray) 18%, var(--paper));
+  --ring: color-mix(in srgb, var(--button) 14%, transparent);
+  --focus: color-mix(in srgb, var(--button) 72%, var(--paper));
+  --scroll: color-mix(in srgb, var(--gray) 30%, transparent);
+  --selection: color-mix(in srgb, var(--button) 25%, var(--paper));
+  --secondary-bg: color-mix(in srgb, var(--secondary) 9%, var(--paper));
+  --secondary-line: color-mix(in srgb, var(--secondary) 22%, var(--paper));
+  --quiet: color-mix(in srgb, var(--gray) 62%, var(--paper));
+  --shade: color-mix(in srgb, var(--ink) 7%, transparent);
+  --shadow: 0 3px 14px var(--shade);
+}
+:root[data-skin='aurora'] {
+  --shade: #03091842;
+  --faint: #15243f;
+  --edge: #415879;
+  --line: #314565;
+  --soft: #254155;
+  --hover: #2e5267;
+  --secondary-bg: #313864;
+}
+
+dialog,
+.link-form input,
+.mem-field textarea {
+  background: var(--paper);
+}
+.primary.red {
+  color: white;
+}
+input,
+textarea,
+.ProseMirror {
+  caret-color: var(--deep);
+}
+.brand img,
+.login-brand img {
+  filter: var(--logo, none);
+}
+.skin-open small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* Keep the illustration out of the reading column as the feed scrolls. */
+:root:not([data-skin='classic']) {
+  .app::before {
+    content: '';
+    position: fixed;
+    bottom: 0;
+    right: 0;
+    width: min(460px, 34vw);
+    aspect-ratio: 460/240;
+    pointer-events: none;
+    background: var(--corner-art) right bottom / contain no-repeat;
+    opacity: 0.72;
+  }
+  main {
+    container-type: inline-size;
+    isolation: isolate;
+    position: relative;
+  }
+  main::before,
+  .workspace {
+    --height: clamp(160px, 15.56cqi, 275px);
+    --overlap: calc(var(--height) * 0.78);
+    --top: clamp(15px, 1.9cqi, 32px);
+  }
+  main::before {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--height);
+    z-index: -1;
+    background:
+      radial-gradient(
+        ellipse 40% 54% at 8% 13%,
+        color-mix(in srgb, var(--rail) 74%, transparent),
+        transparent
+      ),
+      var(--panorama) center / cover no-repeat;
+    mask-image: linear-gradient(black 0 75%, #000c 82%, transparent);
+  }
+  .workspace {
+    position: relative;
+    padding-top: var(--overlap);
+  }
+  .topbar {
+    position: absolute;
+    top: var(--top);
+    inset-inline: var(--inset);
+    margin: 0;
+  }
+  .topbar h1 {
+    font-size: clamp(21px, 2.3cqi, 28px);
+    letter-spacing: 0.05em;
+    text-shadow: 0 1px 5px var(--rail);
+  }
+  .topbar .icon,
+  .search,
+  .ai-btn {
+    background: color-mix(in srgb, var(--paper) 89%, transparent);
+    backdrop-filter: blur(10px);
+    border: 1px solid color-mix(in srgb, var(--paper) 70%, var(--edge));
+    box-shadow: 0 2px 9px #142b3910;
+    border-radius: 10px;
+    height: 36px;
+  }
+  .topbar .icon {
+    width: 34px;
+    color: var(--ink);
+  }
+  .topbar .icon:hover,
+  .search:focus-within,
+  .ai-btn:hover {
+    background: var(--paper);
+    border-color: var(--focus);
+  }
+  .insights {
+    top: 24px;
+  }
+  .card:not(.editing),
+  .feed > .editor,
+  .stats,
+  .wander,
+  .memory-panel {
+    border-radius: var(--corner, 16px);
+    box-shadow: var(--shadow);
+  }
+  .card.editing {
+    border-radius: var(--corner, 16px);
+  }
+  .feed > .editor {
+    border-color: var(--line);
+    box-shadow: 0 4px 20px var(--shade);
+  }
+  .feed > .editor:focus-within {
+    border-color: var(--focus);
+    box-shadow: 0 0 0 3px var(--ring);
+  }
+  .stats {
+    background: var(--paper);
+  }
+  .numbers b {
+    color: var(--deep);
+  }
+  .tag-link {
+    font-weight: 500;
+  }
+  .day-head time {
+    color: var(--gray);
+  }
+  .wander {
+    background:
+      linear-gradient(120deg, color-mix(in srgb, var(--rail) 70%, transparent), transparent 65%),
+      var(--postcard, var(--scene)) center / cover;
+    color: var(--text);
+  }
+  .wander small {
+    color: var(--ink);
+  }
+  .wander:hover {
+    box-shadow: 0 5px 18px var(--ring);
+  }
+  nav {
+    flex: 0 1 auto;
+  }
+  aside::after {
+    content: '';
+    order: 1;
+    margin-top: auto;
+    flex: 1 0 0;
+    max-height: 155px;
+    background: var(--scene) 72% bottom / cover no-repeat;
+    mask-image: linear-gradient(transparent, #0008);
+  }
+  .bottom-nav {
+    order: 2;
+    border-color: var(--line);
+  }
+  .bottom-nav .account-row button:first-child {
+    color: var(--ink);
+  }
+  nav > button,
+  .bottom-nav > button,
+  .project-row > button:first-child {
+    border-radius: min(var(--corner, 14px), 10px);
+  }
+  :is(nav, .bottom-nav) button.chosen {
+    background: var(--button);
+    color: var(--button-ink);
+    box-shadow: 0 3px 9px var(--ring);
+  }
+  :is(nav, .bottom-nav) button.chosen :is(small, svg) {
+    color: inherit;
+  }
+  .project-row button.chosen .project-label svg {
+    fill: transparent;
+    color: inherit;
+  }
+  .project-row:has(.chosen) .over:not(:hover) {
+    color: var(--button-ink);
+  }
+  .toast {
+    background: var(--text);
+    color: var(--paper);
+  }
+}
+:root[data-skin='spring'] :is(.topbar h1, .day-head h3, .wordmark, .login-sheet h1) {
+  font-family: 'STKaiti', 'KaiTi', 'SimSun', serif;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+:root[data-skin='spring'] :is(.primary, .tag-link, .ai-btn, .search, .chosen) {
+  border-radius: 24px;
+}
+:root[data-skin='coast'] .days button {
+  border-radius: 8px;
+}
+:root[data-skin='coast'] .topbar h1 {
+  letter-spacing: 0.1em;
+}
+:root[data-skin='aurora'] {
+  .app::before {
+    filter: hue-rotate(46deg) brightness(1.16);
+    opacity: 0.6;
+  }
+  .app {
+    background:
+      radial-gradient(ellipse at 28% 110%, #294b675e, transparent 55%),
+      radial-gradient(ellipse at 100% 65%, #47396c47, transparent 45%);
+  }
+  :is(.badge, .project-label, .swatches button) {
+    --tint: color-mix(in srgb, var(--tone) 19%, var(--paper));
+  }
+  .badge {
+    color: color-mix(in srgb, var(--tone) 46%, white);
+  }
+  .project-label svg {
+    color: color-mix(in srgb, var(--tone) 56%, white);
+  }
+  .days .today {
+    box-shadow: 0 0 14px #78e2d243;
+  }
+  .image-resize {
+    background: #307d77;
+  }
+  .login-sheet {
+    box-shadow: 0 16px 80px #060f365c;
+  }
+  dialog:not(.skin-picker)::backdrop {
+    background: #060c1f69;
+  }
+  .image-actions button:last-child:hover,
+  .code-actions button:last-child:is(:hover, :focus-visible) {
+    background: #532d43;
+    color: var(--danger);
+  }
+}
+
+@media (max-height: 740px) {
+  :root:not([data-skin='classic']) {
+    main::before,
+    .workspace {
+      --height: clamp(148px, 15.56cqi, 205px);
+      --top: 14px;
+    }
+  }
+}
+@container (max-width:900px) {
+  :root[data-skin='coast'] main::before {
+    background-position: 60% center;
+  }
+  :root:not([data-skin='classic']) .topbar {
+    .ai-btn {
+      width: 36px;
+      padding: 0;
+    }
+    .ai-btn span,
+    kbd {
+      display: none;
+    }
+    .search {
+      width: min(22cqi, 155px);
+    }
+  }
+}
+@container (min-width:1760px) {
+  :root:not([data-skin='classic']) main::before {
+    background-size:
+      100% 100%,
+      auto 100%;
+    mask-image:
+      linear-gradient(black 0 75%, transparent),
+      linear-gradient(90deg, transparent, black 8% 92%, transparent);
+    mask-composite: intersect;
+    width: calc(var(--height) * 6.43);
+    margin: auto;
+  }
+}
+@media (max-width: 779px) {
+  :root:not([data-skin='classic']) {
+    main::before,
+    .workspace {
+      --height: 143px;
+      --top: 14px;
+    }
+    main::before {
+      background-position: 70% center;
+    }
+    .topbar .icon {
+      width: 30px;
+    }
+    .topbar h1 {
+      font-size: 19px;
+    }
+  }
+  :root[data-skin='aurora'] main::before {
+    background-position: 77% center;
+  }
+}
+
+/* A low tray leaves the actual window visible while trying on a scene. */
+dialog.skin-picker {
+  inset: auto 0 clamp(14px, 4vh, 44px);
+  margin: 0 auto;
+  width: min(832px, 96vw);
+  max-width: 96vw;
+  max-height: 90dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  box-shadow:
+    0 12px 64px #15203644,
+    0 2px 12px #15203618;
+}
+.skin-picker::backdrop {
+  background: linear-gradient(transparent 42%, #15203624);
+  backdrop-filter: none;
+}
+.skin-content {
+  padding: 20px 24px 24px;
+}
+.skin-content header,
+.skin-content h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.skin-content header {
+  margin-bottom: 16px;
+}
+.skin-content h2 {
+  font-size: 17px;
+}
+.skin-content h2 svg {
+  color: var(--deep);
+}
+.skin-content header small {
+  color: var(--gray);
+}
+.skin-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+.skin-grid button {
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+}
+.skin-grid button:hover {
+  border-color: var(--focus);
+}
+.skin-grid button[aria-pressed='true'] {
+  border-color: var(--button);
+  box-shadow: 0 0 0 1.5px var(--button);
+  background: var(--soft);
+  color: var(--deep);
+  font-weight: 600;
+}
+.skin-grid button > img,
+.skin-classic {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.6;
+  object-fit: cover;
+}
+.skin-classic {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(120deg, #edf5ef, #fff);
+}
+.skin-classic img {
+  width: 26%;
+  opacity: 0.85;
+}
+.skin-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 36px;
+  font-size: 13px;
+}
+@media (max-width: 680px) {
+  .skin-grid {
+    gap: 9px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .skin-content {
+    padding: 14px;
+  }
+  .skin-content header {
+    gap: 4px;
+    margin-bottom: 11px;
+  }
+  .skin-content h2 {
+    font-size: 15px;
+    gap: 5px;
+  }
+  .skin-content header small {
+    display: none;
+  }
+  .skin-caption {
+    font-size: 12px;
+    height: 30px;
+    gap: 3px;
+  }
+  .skin-content header button {
+    height: 32px;
+    padding-inline: 10px;
+  }
+}

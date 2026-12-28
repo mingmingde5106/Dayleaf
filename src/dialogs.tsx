@@ -26,7 +26,7 @@ import {
   type Project,
   type Settings,
 } from './data'
-import { Modal, Picture } from './ui'
+import { Modal, Picture, isMac } from './ui'
 
 interface DialogProps {
   close: () => void
@@ -216,8 +216,8 @@ export function Preferences({ model, close, saved, canClear, clear, username, pa
             </button>
           )}
           <p className="muted">
-            支持 OpenAI Chat Completions 格式。本机可用 HTTP，远程需 HTTPS。密钥通过 Windows
-            加密保存，更换地址后请重新填写。
+            支持 OpenAI Chat Completions 格式。本机可用 HTTP，远程需 HTTPS。
+            {isMac ? '密钥保存在 macOS 钥匙串中' : '密钥通过 Windows 加密保存'}，更换地址后请重新填写。
           </p>
         </>
       )}

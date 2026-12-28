@@ -61,6 +61,7 @@ class LoginBoundaryTests(unittest.TestCase):
             "note.add": {"text": "禁止写入"},
             "draft": {"text": "禁止更改草稿", "images": []},
             "settings": {"provider": "codex"},
+            "appearance": {"skin": "coast"},
             "organize": {"noteIds": [1], "revision": self.before["revision"]},
             "organize.apply": {},
             "memory.info": self.context, "memory.history": self.context,
@@ -69,6 +70,49 @@ class LoginBoundaryTests(unittest.TestCase):
         }.items():
             with self.subTest(action=action):
                 self.request("/api/" + action, data, token=token, expected=401)
+
+    def test_skin_is_local_and_independent_of_the_notebook(self):
+        book = self.server.book
+        account = {"username": "换肤测试", "password": "synthetic-only"}
+        token = self.request("/api/auth.register", account)["token"]
+        state = self.request("/api/state", token=token)
+        with tempfile.TemporaryDirectory() as dist, patch("server.DIST", Path(dist).resolve()):
+            (Path(dist) / "index.html").write_text('<html data-skin="lake">', encoding="utf-8")
+            self.assertEqual(self.request("/"), b'<html data-skin="lake">')
+            for skin in ("lake", "spring", "classic", "coast", "aurora"):
+                result = self.request("/api/appearance", {"skin": skin, "extra": "ignored"}, token=token)
+                self.assertEqual(result, {"skin": skin})
+                self.assertEqual(json.loads(book.appearance_file.read_text("utf-8")), result)
+                self.assertEqual(self.request("/"), f'<html data-skin="{skin}">'.encode())
+            for bad in (None, ["lake"], '"><p>', "invalid"):
+                self.request("/api/appearance", {"skin": bad}, token=token, expected=400)
+            self.assertEqual(self.request("/api/state", token=token), state)
+            self.server.book = Notebook(book.home, with_examples=False)
+            self.assertEqual(self.request("/index.html"), b'<html data-skin="aurora">')
+            book.appearance_file.write_text('{"skin":"unknown"}', encoding="utf-8")
+            self.server.book = Notebook(book.home, with_examples=False)
+            self.assertEqual(self.request("/"), b'<html data-skin="lake">')
+
+    def test_draft_image_positions_and_legacy_fallback(self):
+        account = {"username": "草稿测试", "password": "synthetic-only"}
+        token = self.request("/api/auth.register", account)["token"]
+        legacy = {"text": "标题\n下文", "images": ["data:image/png;base64," + PNG]}
+        positioned = dict(legacy, imageLines=[1])
+        draft = dict(positioned, imageWidths=[45])
+        for value in (legacy, positioned, draft):
+            self.request("/api/draft", value, token=token)
+            self.assertEqual(self.request("/api/draft", token=token), value)
+        for broken in (dict(draft, imageLines=[3]), dict(draft, imageWidths=[101])):
+            self.request("/api/draft", broken, token=token, expected=400)
+        self.assertEqual(self.request("/api/draft", token=token), draft)
+        for broken, fallback in [
+            (dict(draft, imageLines=[3]), dict(legacy, imageWidths=[45])),
+            (dict(draft, imageWidths=[9]), positioned),
+            (dict(draft, imageLines=[3], imageWidths=None), legacy),
+        ]:
+            self.server.book.draft_file.write_text(json.dumps(broken), encoding="utf8")
+            self.assertEqual(self.request("/api/draft", token=token), fallback)
+            self.assertTrue(self.server.book.draft_file.exists())
 
     @patch("server.model_api.organize", return_value={"groups": []})
     @patch("server.model_api.update_memory", return_value={})

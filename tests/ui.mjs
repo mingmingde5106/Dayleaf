@@ -131,6 +131,66 @@ async function shot(name) {
   if (process.env.SHIYE_SCREEN_DIR)
     await page.screenshot({ path: path.resolve(process.env.SHIYE_SCREEN_DIR, name + '.png') })
 }
+async function checkSkins() {
+  const original = await state()
+  const picker = page.getByRole('dialog', { name: '更换皮肤' })
+  const current = () => page.locator('html').getAttribute('data-skin')
+  const backdrop = () =>
+    page
+      .locator('main')
+      .evaluate((el) => getComputedStyle(el, '::before').backgroundImage.replaceAll(location.origin, ''))
+  const lake = await backdrop()
+  const edit = page.locator('#edit-text')
+  async function preview(name, id) {
+    const choice = picker.getByRole('button', { name, exact: true })
+    await choice.click()
+    assert.equal(await choice.getAttribute('aria-pressed'), 'true')
+    assert.equal(await current(), id)
+  }
+  async function apply(name, id) {
+    await title('更换皮肤')
+    await preview(name, id)
+    const [response] = await Promise.all([page.waitForResponse(base + 'api/appearance'), btn('应用皮肤')])
+    assert.equal(response.status(), 200)
+    await picker.waitFor({ state: 'hidden' })
+    await page.locator('.skin-open').getByText(name, { exact: true }).waitFor()
+  }
+  assert.equal(await current(), 'lake')
+  await input.fill('正在写的新笔记')
+  await see('草稿已保存')
+  await title('编辑笔记')
+  await edit.fill('尚未保存的卡片修改')
+  await title('更换皮肤')
+  await preview('落日海岸', 'coast')
+  const coast = await backdrop()
+  assert.notEqual(coast, lake)
+  await preview('花间春信', 'spring')
+  assert.notEqual(await backdrop(), coast)
+  await shot('skin-preview')
+  await preview('原版留白', 'classic')
+  await key('Escape')
+  await picker.waitFor({ state: 'hidden' })
+  assert.equal(await current(), 'lake')
+  assert.equal(await backdrop(), lake)
+  assert.equal(await edit.textContent(), '尚未保存的卡片修改')
+  await apply('极光雪夜', 'aurora')
+  assert.equal(await edit.textContent(), '尚未保存的卡片修改')
+  await page.locator('.card.editing .tools').getByText('取消', { exact: true }).click()
+  assert.equal(await input.textContent(), '正在写的新笔记')
+  assert.deepEqual(await state(), original)
+  const previous = base
+  await stop()
+  await start()
+  assert.notEqual(base, previous)
+  assert.equal(await current(), 'aurora')
+  assert.equal(await input.textContent(), '正在写的新笔记')
+  await shot('skin-restored')
+  await apply('湖山晨雾', 'lake')
+  assert.equal(await backdrop(), lake)
+  assert.deepEqual(await state(), original)
+  await input.fill('')
+  console.log('PASS · skin preview, Escape, draft and inline edit preservation, new-port restart and reset')
+}
 async function checkMemory() {
   const original = await state()
   const panel = page.locator('.memory-panel')
@@ -169,7 +229,7 @@ async function checkMemory() {
   await btn('取消')
   await input.fill('试用完成，收到两条反馈。')
   await key('Control+Enter')
-  await see('试用完成，收到两条反馈。')
+  await page.locator('article').getByText('试用完成，收到两条反馈。').waitFor()
   await btn('更新记忆')
   await btn('生成建议')
   await see('核对记忆变更')
@@ -205,6 +265,7 @@ async function checkMemory() {
 try {
   await start(true)
   await checkAccount()
+  await checkSkins()
   assert.equal((await state()).examples.length, 6)
   const bad = await fetch(base + 'api/note.add', {
     method: 'POST',
@@ -220,7 +281,7 @@ try {
   await see('草稿已保存')
   await stop()
   await start()
-  assert.equal(await input.inputValue(), '纸上计划草稿')
+  assert.equal(await input.innerText().then((text) => text.trim()), '纸上计划草稿')
   await input.fill('第七版：已画完线框图\n#产品')
   await key('Control+Enter')
   await see('第七版：已画完线框图')
@@ -236,6 +297,7 @@ try {
   await btn('创建项目')
   await see('这里还没有笔记')
   await input.fill('手动归类的笔记\n- [ ] 做记录')
+  await input.press('Control+End')
   await page.locator('input[type=file]').setInputFiles({
     name: 'sample.png',
     mimeType: 'image/png',
@@ -263,7 +325,7 @@ try {
   await stop()
   await start()
   assert.equal((await state()).notes.length, 2)
-  assert.equal(await input.inputValue(), '')
+  assert.equal(await input.innerText().then((text) => text.trim()), '')
   await page.waitForFunction(() => document.querySelector('.gallery img')?.naturalWidth > 0)
   console.log(
     'PASS · sample cleanup, draft & database reopen, quick entry, edit, images, checklist, search, trash, tags, project, star',

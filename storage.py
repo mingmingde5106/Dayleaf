@@ -39,6 +39,16 @@ CREATE TABLE IF NOT EXISTS images (
     mime TEXT NOT NULL, content BLOB NOT NULL
 );
 CREATE INDEX IF NOT EXISTS images_order ON images(noteId, position);
+-- Older attachments have no entry and stay together at the end of the note.
+CREATE TABLE IF NOT EXISTS image_lines (
+    imageId INTEGER PRIMARY KEY REFERENCES images ON DELETE CASCADE,
+    line INTEGER NOT NULL CHECK (line >= 0)
+);
+-- Automatic display size has no row. Width follows the image even if an older client reorders it.
+CREATE TABLE IF NOT EXISTS image_widths (
+    imageId INTEGER PRIMARY KEY REFERENCES images ON DELETE CASCADE,
+    width INTEGER NOT NULL CHECK (width BETWEEN 10 AND 100)
+);
 CREATE TABLE IF NOT EXISTS reports (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     projectId INTEGER REFERENCES projects ON DELETE SET NULL,
@@ -132,7 +142,32 @@ def _decode_image(data_url):
     return mime, raw
 
 
-def _save_images(db, note_id, images):
+def valid_image_lines(data):
+    """Each position counts preceding plain-text lines. Equal positions retain image order."""
+    if "imageLines" not in data:
+        return True
+    text, images, lines = data.get("text"), data.get("images"), data["imageLines"]
+    if not (isinstance(text, str) and isinstance(images, list) and isinstance(lines, list)
+            and len(lines) == len(images)):
+        return False
+    end = text.count("\n") + 1
+    previous = 0
+    for line in lines:
+        if type(line) is not int or not previous <= line <= end:
+            return False
+        previous = line
+    return True
+
+
+def valid_image_widths(data):
+    if "imageWidths" not in data:
+        return True
+    images, widths = data.get("images"), data["imageWidths"]
+    return (isinstance(images, list) and isinstance(widths, list) and len(widths) == len(images)
+            and all(type(w) is int and (w == 0 or 10 <= w <= 100) for w in widths))
+
+
+def _save_images(db, note_id, images, lines, widths):
     # Only references belonging to the edited note may be retained or reordered.
     existing = {f"/image/{r[0]}": r[0] for r in db.execute(
         "SELECT id FROM images WHERE noteId=?", (note_id,))}
@@ -140,11 +175,22 @@ def _save_images(db, note_id, images):
         if not isinstance(value, str):
             raise ValueError("图片信息无效")
         if value in existing:
-            db.execute("UPDATE images SET position=? WHERE id=?", (index, existing.pop(value)))
+            image_id = existing.pop(value)
+            db.execute("UPDATE images SET position=? WHERE id=? AND position<>?", (index, image_id, index))
         else:
             mime, raw = _decode_image(value)
-            db.execute("INSERT INTO images(noteId, position, mime, content) VALUES (?,?,?,?)",
-                       (note_id, index, mime, raw))
+            image_id = db.execute("INSERT INTO images(noteId, position, mime, content) VALUES (?,?,?,?)",
+                                  (note_id, index, mime, raw)).lastrowid
+        if lines is None:
+            db.execute("DELETE FROM image_lines WHERE imageId=?", (image_id,))
+        else:
+            db.execute("INSERT OR REPLACE INTO image_lines(imageId,line) VALUES (?,?)", (image_id, lines[index]))
+        if widths is not None:
+            if widths[index]:
+                db.execute("INSERT OR REPLACE INTO image_widths(imageId,width) VALUES (?,?)",
+                           (image_id, widths[index]))
+            else:
+                db.execute("DELETE FROM image_widths WHERE imageId=?", (image_id,))
     db.executemany("DELETE FROM images WHERE id=?", [(image_id,) for image_id in existing.values()])
 
 
@@ -157,6 +203,10 @@ def _write_note(db, data, current, now):
     images = data.get("images", [])
     if not isinstance(images, list) or len(images) > 9:
         raise ValueError("一条笔记最多添加 9 张图片")
+    if not valid_image_lines(data):
+        raise ValueError("图片位置无效，请重新调整")
+    if not valid_image_widths(data):
+        raise ValueError("图片宽度无效，请重新调整")
     keep_images = current is not None and "images" not in data
     if not text.strip() and not images:
         if not keep_images or not db.execute("SELECT 1 FROM images WHERE noteId=?", (current["id"],)).fetchone():
@@ -171,8 +221,13 @@ def _write_note(db, data, current, now):
             raise ValueError("这条笔记已经更新，请保留你的修改，刷新后再编辑")
         db.execute("UPDATE notes SET text=?,projectId=?,updatedAt=? WHERE id=?",
                    (text, project_id, now, note_id))
-    if not keep_images:
-        _save_images(db, note_id, images)
+    if keep_images:
+        # A text-only edit can shorten the note without resubmitting its attachments.
+        db.execute("""UPDATE image_lines SET line=min(line,?)
+                      WHERE imageId IN (SELECT id FROM images WHERE noteId=?)""",
+                   (text.count("\n") + 1, note_id))
+    else:
+        _save_images(db, note_id, images, data.get("imageLines"), data.get("imageWidths"))
 
 
 def _note(db, action, data, now):
@@ -403,8 +458,23 @@ def _save_memory(db, action, data, now):
 def _state(db):
     notes = {r["id"]: dict(r, starred=bool(r["starred"]), images=[]) for r in db.execute(
         "SELECT * FROM notes ORDER BY julianday(createdAt) DESC, id DESC")}
-    for image_id, note_id in db.execute("SELECT id,noteId FROM images ORDER BY noteId,position"):
-        notes[note_id]["images"].append(f"/image/{image_id}")
+    for image_id, note_id, line, width in db.execute("""
+        SELECT i.id,i.noteId,l.line,w.width FROM images i
+        LEFT JOIN image_lines l ON l.imageId=i.id
+        LEFT JOIN image_widths w ON w.imageId=i.id
+        ORDER BY i.noteId,i.position
+    """):
+        note = notes[note_id]
+        note["images"].append(f"/image/{image_id}")
+        if line is not None:
+            note.setdefault("imageLines", []).append(line)
+        note.setdefault("imageWidths", []).append(width or 0)
+    # A legacy version may have edited the note without maintaining its layout.
+    for note in notes.values():
+        if not valid_image_lines(note):
+            del note["imageLines"]
+        if "imageWidths" in note and not any(note["imageWidths"]):
+            del note["imageWidths"]
     reports = {r["id"]: dict(r, noteIds=[]) for r in db.execute("SELECT * FROM reports ORDER BY id DESC")}
     for report_id, note_id in db.execute("SELECT reportId,noteId FROM sources ORDER BY reportId,position"):
         reports[report_id]["noteIds"].append(note_id)
@@ -522,9 +592,16 @@ def _export(db, archive):
             lines += ["", "★ 星标"]
         if note["deletedAt"]:
             lines += ["", f"删除于 {note['deletedAt']}"]
-        lines += ["", note["text"]]
-        for image in note["images"]:
+        body = note["text"].split("\n")
+        positions = note.get("imageLines", [len(body)] * len(note["images"]))
+        cursor = 0
+        for image, line in zip(note["images"], positions):
+            if cursor < line:
+                lines += ["", *body[cursor:line]]
             lines += ["", f"![图片](../../{pictures[image]})"]
+            cursor = line
+        if cursor < len(body):
+            lines += ["", *body[cursor:]]
         archive.writestr(path, "\n".join(lines) + "\n")
     for report in state["reports"]:
         stamp = report["createdAt"]

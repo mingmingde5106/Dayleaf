@@ -14,8 +14,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("拾页 Dayleaf")]
 [assembly: AssemblyProduct("拾页 Dayleaf")]
 [assembly: AssemblyCompany("Dayleaf")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
 internal sealed class Shiye : Form
 {
@@ -218,6 +218,38 @@ internal sealed class Shiye : Form
                     e.ResultFilePath = dialog.FileName;
                 else e.Cancel = true;
             }
+        }
+    }
+
+    bool checkingClose, confirmedClose;
+
+    protected override async void OnFormClosing(FormClosingEventArgs e)
+    {
+        base.OnFormClosing(e);
+        if (e.Cancel || confirmedClose || e.CloseReason != CloseReason.UserClosing ||
+            browser.CoreWebView2 == null || server == null || server.HasExited) return;
+
+        // A WinForms close bypasses the browser's beforeunload event. Ask only for a flag,
+        // never send the note contents to the host.
+        e.Cancel = true;
+        if (checkingClose) return;
+        checkingClose = true;
+        try
+        {
+            var check = browser.CoreWebView2.ExecuteScriptAsync(
+                "!!document.querySelector('[data-unsaved], .editor[aria-busy=true]')");
+            bool pending = await Task.WhenAny(check, Task.Delay(2000)) != check || await check == "true";
+            if (IsDisposed) return;
+            if (pending && MessageBox.Show(this, "笔记还有未保存的修改。确定要退出拾页吗？",
+                Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        }
+        catch (InvalidOperationException) { }
+        finally { checkingClose = false; }
+        if (!IsDisposed)
+        {
+            confirmedClose = true;
+            BeginInvoke((Action)Close);
         }
     }
 

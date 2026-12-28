@@ -45,6 +45,31 @@ $env:DAYLEAF_BUNDLE = (Resolve-Path '.\extracted\Dayleaf' -ErrorAction Stop).Pat
 try { npm run test:ui } finally { Remove-Item Env:DAYLEAF_BUNDLE }
 ```
 
+跨版本检查用两个便携包在临时库中验证账号、图文、草稿、项目记忆和模型设置。可替换下方版本号。
+
+To test an upgrade with synthetic data, pass two portable builds in version order.
+
+```powershell
+python3 -B tests/upgrade.py release/Dayleaf-1.2.0-win-x64.zip release/Dayleaf-1.3.0-win-x64.zip
+```
+
+## macOS
+
+使用 Mac、Xcode 命令行工具、Node.js 22.12+ 和原生架构 Python 3.13。分别在 Apple 芯片和 Intel Mac 上构建。脚本使用独立临时库测试。
+
+Use Xcode command line tools, Node.js 22.12+ and native Python 3.13 on each Mac architecture. Run from the repository root.
+
+```sh
+npm ci
+python3 -m venv .venv
+.venv/bin/python -m pip install -r desktop/macos/requirements.txt
+node node_modules/playwright-core/cli.js install webkit
+SHIYE_HOME="$(mktemp -d)" npm test
+.venv/bin/python -B desktop/macos/build.py
+```
+
+The build uses Swift, WKWebView and a private PyInstaller server. It tests an extracted ZIP with WebKit, then recompiles the shell in the test copy to verify that the registration form loads in a real window. The test entry point is absent from the release ZIP. Find the archive in `release/`. GitHub Actions also exercises Keychain access on disposable Mac runners. Distribution builds are ad hoc signed without Apple notarization.
+
 ## 安全问题 · Security reports
 
 如果仓库的 **Security** 页面提供 **Report a vulnerability**，请通过该入口私下报告。若没有该入口，可在公开 Issue 中仅请求维护者提供私密联系方式。获得私密渠道前，请保留技术细节。任何渠道都不要附上真实笔记、密码、密钥或完整数据库。
